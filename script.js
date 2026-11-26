@@ -800,10 +800,10 @@
         if (!list.length) {
           modalCounterEl.textContent = '0 of 0';
         } else {
-          // A direct deep link can open a card the current filter/search
-          // is hiding; it won't be in the visible list, so there's no
-          // real position to report — show it as 1-of-N rather than a
-          // confusing "0 of N".
+          // syncModalWithHash() now resets the filter/search before opening
+          // a deep-linked card, so this shouldn't happen — kept as a
+          // defensive fallback in case the card still isn't in the visible
+          // list: show it as 1-of-N rather than a confusing "0 of N".
           modalCounterEl.textContent = (idx === -1 ? 1 : idx + 1) + ' of ' + list.length;
         }
       }
@@ -882,8 +882,9 @@
           break;
         }
       }
-      // The open card may not be in the visible list at all (a deep link
-      // opened a card the stored filter hides) — land on the first card
+      // syncModalWithHash() now resets the filter/search before opening a
+      // deep-linked card, so the open card should always be in the visible
+      // list — this is just a defensive fallback. Land on the first card
       // for Next, the last for Prev, instead of treating "not found" as
       // index 0 and skipping list[0] on the very first Next press.
       var nextCard = idx === -1
@@ -1035,6 +1036,21 @@
       }
       var card = cardBySlug(match[1]);
       if (card) {
+        if (card.style.display === 'none') {
+          // The active category filter is hiding this card — reset to
+          // "all" (keeping the search query) so the deep link actually
+          // lands in a list that contains it.
+          selectFilter('all', false);
+          if (card.style.display === 'none') {
+            // Still hidden: the search query itself is what's hiding it.
+            // Clear it too, then re-apply the now-query-less "all" filter.
+            if (searchInput) {
+              searchInput.value = '';
+              syncClearButton();
+            }
+            selectFilter('all', false);
+          }
+        }
         openProject(card, false);
       }
     }
