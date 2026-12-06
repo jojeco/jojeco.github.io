@@ -1059,6 +1059,13 @@
     window.addEventListener('hashchange', syncModalWithHash);
   }
 
+  // Assigned by the shortcuts-help block further down. Declared here (not
+  // as a function declaration inside that block) because this file is
+  // strict mode: a function declared inside an if-block is block-scoped,
+  // not hoisted to the IIFE, so the palette action below needs a plain var
+  // to close over instead.
+  var openShortcutsHelp = null;
+
   // --- Command palette (Ctrl+K / Cmd+K) ---
   // Progressive enhancement like the project modal above: inert unless
   // dialog.showModal() is supported. Reuses projectCards, selectFilter/
@@ -1264,6 +1271,31 @@
       });
     }
 
+    cpAddItem({
+      id: 'action:shortcuts',
+      group: 'Actions',
+      label: 'Show keyboard shortcuts',
+      hint: '?',
+      keywords: 'keyboard shortcuts keys help hotkeys',
+      // openShortcutsHelp is assigned below, once the shortcuts-help block
+      // runs; by the time this action is ever selected that's long since
+      // happened, so the null check is just defense against a browser
+      // that doesn't support dialog.showModal() at all.
+      //
+      // cpRunItem() calls cpClose() then run() back-to-back, but
+      // dialog.close() only *queues* the 'close' event rather than firing
+      // it synchronously — so opening help immediately here would race
+      // the palette's own 'close' listener (the one that clears
+      // modal-open) and leave modal-open stuck off. Deferring to that
+      // listener instead guarantees it has already run.
+      movesFocus: true,
+      run: function () {
+        commandPalette.addEventListener('close', function () {
+          if (openShortcutsHelp) openShortcutsHelp();
+        }, { once: true });
+      }
+    });
+
     // --- Matching / ranking ---
     // Every space-separated query word must appear somewhere in
     // label+keywords, or the item doesn't match at all (-1). Among matches,
@@ -1453,9 +1485,10 @@
 
     // --- Open / close / run ---
 
-    // No-op while the project modal is open — never stack two <dialog>s.
+    // No-op while the project modal or shortcuts help is open — never
+    // stack two <dialog>s.
     function cpOpen() {
-      if ((projectModalSupported && projectModal.open) || commandPalette.open) return;
+      if ((projectModalSupported && projectModal.open) || commandPalette.open || (helpDialog && helpDialog.open)) return;
       cpPriorFocus = document.activeElement;
       cpSuppressFocusRestore = false;
       cpInput.value = '';
@@ -1545,6 +1578,81 @@
         } else {
           cpOpen();
         }
+      }
+    });
+  }
+
+  // --- Keyboard shortcuts help dialog ("?") ---
+  // Progressive enhancement like the project modal and command palette
+  // above: inert unless dialog.showModal() is supported.
+  var helpDialog = document.getElementById('shortcuts-help');
+
+  if (helpDialog && typeof helpDialog.showModal === 'function') {
+    var helpCloseBtn = document.getElementById('shortcuts-help-close');
+    var helpPriorFocus = null;
+    var helpOwnsModalOpenClass = false;
+
+    // Assigns the outer `var openShortcutsHelp` declared above the command
+    // palette block, rather than a `function` declaration, so the
+    // palette's "Show keyboard shortcuts" action (defined earlier in the
+    // file, inside its own if-block) can close over it.
+    openShortcutsHelp = function () {
+      if (helpDialog.open || (projectModal && projectModal.open) || (commandPalette && commandPalette.open)) return;
+      helpPriorFocus = document.activeElement;
+      // Only take ownership (and later removal) of modal-open if nothing
+      // else already set it — mirrors cpOwnsModalOpenClass in cpOpen().
+      helpOwnsModalOpenClass = !document.body.classList.contains('modal-open');
+      if (helpOwnsModalOpenClass) document.body.classList.add('modal-open');
+      helpDialog.showModal();
+    };
+
+    function closeShortcutsHelp() {
+      if (helpDialog.open) helpDialog.close();
+    }
+
+    // 'close' fires for Escape, close(), and the backdrop handler below —
+    // one place for cleanup regardless of how the dialog was closed.
+    helpDialog.addEventListener('close', function () {
+      if (helpOwnsModalOpenClass) {
+        document.body.classList.remove('modal-open');
+        helpOwnsModalOpenClass = false;
+      }
+      if (helpPriorFocus && typeof helpPriorFocus.focus === 'function') {
+        helpPriorFocus.focus();
+      }
+      helpPriorFocus = null;
+    });
+
+    if (helpCloseBtn) {
+      helpCloseBtn.addEventListener('click', closeShortcutsHelp);
+    }
+
+    // Backdrop click, same e.target === dialog pattern as the other dialogs.
+    helpDialog.addEventListener('click', function (e) {
+      if (e.target === helpDialog) {
+        closeShortcutsHelp();
+      }
+    });
+
+    // "?" (Shift+/) toggles the help dialog from anywhere except an
+    // editable element — same INPUT/TEXTAREA/SELECT/contentEditable guard
+    // as the "/" handler above. openShortcutsHelp() itself no-ops while
+    // the project modal or command palette is open, so dialogs never
+    // stack.
+    document.addEventListener('keydown', function (e) {
+      if (e.key !== '?' || e.ctrlKey || e.metaKey || e.altKey) {
+        return;
+      }
+      var target = e.target;
+      var tag = target && target.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (target && target.isContentEditable)) {
+        return;
+      }
+      e.preventDefault();
+      if (helpDialog.open) {
+        closeShortcutsHelp();
+      } else {
+        openShortcutsHelp();
       }
     });
   }

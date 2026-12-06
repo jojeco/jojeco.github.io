@@ -1330,6 +1330,53 @@ body.modal-open {
   }
 }
 
+/* Shares the project-modal's header/close-button classes for its chrome;
+   only the body differs, so only the body needs its own rules here. */
+.shortcuts-help {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(480px, calc(100% - 2rem));
+  max-width: calc(100% - 2rem);
+  max-height: min(70vh, 480px);
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-card);
+  color: var(--text);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+  flex-direction: column;
+}
+
+.shortcuts-help[open] {
+  display: flex;
+  animation: project-modal-in 0.15s ease;
+}
+
+.shortcuts-help::backdrop {
+  background: rgba(0, 0, 0, 0.6);
+}
+
+.shortcuts-help-list {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 10px 16px;
+  padding: 20px 24px;
+  margin: 0;
+  overflow-y: auto;
+}
+
+.shortcuts-help-list dt {
+  font-family: var(--font-mono);
+  white-space: nowrap;
+}
+
+.shortcuts-help-list dd {
+  margin: 0;
+  color: var(--text-muted);
+}
+
 /* --- Timeline (Education & Experience) --- */
 .timeline {
   position: relative;
@@ -1682,6 +1729,10 @@ body.modal-open {
   background: rgba(27, 31, 36, 0.4);
 }
 
+:root[data-theme="light"] .shortcuts-help::backdrop {
+  background: rgba(27, 31, 36, 0.4);
+}
+
 /* ============================================
    Reduced motion
    ============================================ */
@@ -1714,6 +1765,10 @@ body.modal-open {
   }
 
   .command-palette[open] {
+    animation: none;
+  }
+
+  .shortcuts-help[open] {
     animation: none;
   }
 
