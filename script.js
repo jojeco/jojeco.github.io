@@ -1655,6 +1655,12 @@
         openShortcutsHelp();
       }
     });
+
+    var helpTrigger = document.getElementById('shortcuts-help-trigger');
+    if (helpTrigger) {
+      helpTrigger.hidden = false;
+      helpTrigger.addEventListener('click', function () { openShortcutsHelp(); });
+    }
   }
 
 })();
