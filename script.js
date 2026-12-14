@@ -46,19 +46,41 @@
     el.classList.add('fade-in');
   });
 
+  // Throttled via requestAnimationFrame, same ticking-flag pattern as the
+  // back-to-top scroll handler below — avoids re-measuring on every raw
+  // scroll/resize event.
+  var fadeTicking = false;
   function checkFade() {
     var triggerBottom = window.innerHeight * 0.88;
+    var allVisible = true;
     fadeElements.forEach(function (el) {
+      if (el.classList.contains('visible')) return;
       var box = el.getBoundingClientRect();
       if (box.top < triggerBottom) {
         el.classList.add('visible');
+      } else {
+        allVisible = false;
       }
     });
+    fadeTicking = false;
+    // Nothing left to reveal — detach, there's no more work for these
+    // listeners to do for the rest of the session.
+    if (allVisible) {
+      window.removeEventListener('scroll', onFadeScroll);
+      window.removeEventListener('resize', onFadeScroll);
+    }
+  }
+  function onFadeScroll() {
+    if (!fadeTicking) {
+      fadeTicking = true;
+      window.requestAnimationFrame(checkFade);
+    }
   }
 
-  // Run on load and scroll
+  // Run on load and scroll/resize
   checkFade();
-  window.addEventListener('scroll', checkFade, { passive: true });
+  window.addEventListener('scroll', onFadeScroll, { passive: true });
+  window.addEventListener('resize', onFadeScroll);
 
   // --- Navbar background on scroll ---
   var nav = document.getElementById('nav');
