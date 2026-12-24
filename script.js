@@ -46,41 +46,23 @@
     el.classList.add('fade-in');
   });
 
-  // Throttled via requestAnimationFrame, same ticking-flag pattern as the
-  // back-to-top scroll handler below — avoids re-measuring on every raw
-  // scroll/resize event.
-  var fadeTicking = false;
-  function checkFade() {
-    var triggerBottom = window.innerHeight * 0.88;
-    var allVisible = true;
-    fadeElements.forEach(function (el) {
-      if (el.classList.contains('visible')) return;
-      var box = el.getBoundingClientRect();
-      if (box.top < triggerBottom) {
-        el.classList.add('visible');
-      } else {
-        allVisible = false;
-      }
-    });
-    fadeTicking = false;
-    // Nothing left to reveal — detach, there's no more work for these
-    // listeners to do for the rest of the session.
-    if (allVisible) {
-      window.removeEventListener('scroll', onFadeScroll);
-      window.removeEventListener('resize', onFadeScroll);
-    }
+  // Replaces scroll/resize polling: the browser tells us when each element
+  // enters the viewport. Bottom margin -12% matches the old 0.88 trigger line.
+  if ('IntersectionObserver' in window) {
+    var fadeObserver = new IntersectionObserver(function (entries) {
+      entries.forEach(function (entry) {
+        // top < 0: already scrolled past (e.g. page loaded at a deep anchor);
+        // the old box.top < trigger check revealed these too.
+        if (entry.isIntersecting || entry.boundingClientRect.top < 0 || entry.target.classList.contains('visible')) {
+          entry.target.classList.add('visible');
+          fadeObserver.unobserve(entry.target);
+        }
+      });
+    }, { rootMargin: '0px 0px -12% 0px' });
+    fadeElements.forEach(function (el) { fadeObserver.observe(el); });
+  } else {
+    fadeElements.forEach(function (el) { el.classList.add('visible'); });
   }
-  function onFadeScroll() {
-    if (!fadeTicking) {
-      fadeTicking = true;
-      window.requestAnimationFrame(checkFade);
-    }
-  }
-
-  // Run on load and scroll/resize
-  checkFade();
-  window.addEventListener('scroll', onFadeScroll, { passive: true });
-  window.addEventListener('resize', onFadeScroll);
 
   // --- Navbar background on scroll ---
   var nav = document.getElementById('nav');
