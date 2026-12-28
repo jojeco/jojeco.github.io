@@ -198,21 +198,32 @@
   // (older browsers, non-HTTPS previews) — fall back to a temporary,
   // off-screen input + select() + execCommand('copy'). Lives at IIFE scope
   // (moved out of the project-modal block below) so the command palette's
-  // copy-email action can reuse it too.
+  // copy-email action can reuse it too. Both call sites run inside an open
+  // <dialog>, which makes the rest of the document inert — the input has
+  // to be a child of that dialog or it can never take focus/selection.
+  // Returns whether the copy actually succeeded, so callers can tell a real
+  // success from a silent no-op.
   function fallbackCopy(text) {
+    var parent = document.querySelector('dialog[open]') || document.body;
     var tempInput = document.createElement('input');
     tempInput.value = text;
     tempInput.setAttribute('readonly', '');
     tempInput.style.position = 'fixed';
     tempInput.style.left = '-9999px';
-    document.body.appendChild(tempInput);
+    parent.appendChild(tempInput);
+    var previousFocus = document.activeElement;
     tempInput.select();
+    var copied;
     try {
-      document.execCommand('copy');
+      copied = document.execCommand('copy');
     } catch (e) {
-      // Nothing more to try — the live region simply won't confirm.
+      copied = false;
     }
-    document.body.removeChild(tempInput);
+    parent.removeChild(tempInput);
+    if (previousFocus && typeof previousFocus.focus === 'function') {
+      previousFocus.focus({ preventScroll: true });
+    }
+    return copied;
   }
 
   document.querySelectorAll('a[href^="#"]').forEach(function (anchor) {
@@ -923,12 +934,10 @@
           navigator.clipboard.writeText(url).then(function () {
             showCopyStatus('Link copied');
           }, function () {
-            fallbackCopy(url);
-            showCopyStatus('Link copied');
+            showCopyStatus(fallbackCopy(url) ? 'Link copied' : 'Copy failed');
           });
         } else {
-          fallbackCopy(url);
-          showCopyStatus('Link copied');
+          showCopyStatus(fallbackCopy(url) ? 'Link copied' : 'Copy failed');
         }
       });
     }
@@ -1212,12 +1221,10 @@
             navigator.clipboard.writeText(emailAddress).then(function () {
               cpAnnounce('Email copied');
             }, function () {
-              fallbackCopy(emailAddress);
-              cpAnnounce('Email copied');
+              cpAnnounce(fallbackCopy(emailAddress) ? 'Email copied' : 'Copy failed');
             });
           } else {
-            fallbackCopy(emailAddress);
-            cpAnnounce('Email copied');
+            cpAnnounce(fallbackCopy(emailAddress) ? 'Email copied' : 'Copy failed');
           }
         }
       });
